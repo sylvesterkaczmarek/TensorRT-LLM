@@ -1551,19 +1551,14 @@ class TorchDist(Distributed):
 
     @log_op
     def allgather(self, obj):
+        # Like MPIDist.allgather, this accepts arbitrary objects on each rank.
+        # A local tensor type check cannot safely select a different collective.
         vote_pg = self._cuda_obj_pg("world")
-        if isinstance(obj, torch.Tensor):
-            output_list = [
-                torch.empty_like(obj) for _ in range(self.world_size)
-            ]
-            dist.all_gather(output_list, obj)
-            return output_list
-        elif vote_pg is not None:
+        if vote_pg is not None:
             return self._cuda_allgather_object(obj, vote_pg)
-        else:
-            obj_list = [None] * self.world_size
-            dist.all_gather_object(obj_list, obj)
-            return obj_list
+        obj_list = [None] * self.world_size
+        dist.all_gather_object(obj_list, obj)
+        return obj_list
 
     @log_op
     def barrier(self):

@@ -169,6 +169,17 @@ def test_object_payloads_round_trip_like_pickle(td, world):
         assert [type(x) for x in out] == [type(x) for x in ref]
 
 
+def test_world_allgather_mixed_and_variable_tensor_payloads(td, world):
+    rank, world_size, _ = world
+    mixed = td.allgather(torch.arange(2) if rank == 0 else None)
+    torch.testing.assert_close(mixed[0], torch.arange(2))
+    assert mixed[1:] == [None] * (world_size - 1)
+
+    variable = td.allgather(torch.arange(rank + 2, dtype=torch.float32))
+    for peer, tensor in enumerate(variable):
+        torch.testing.assert_close(tensor, torch.arange(peer + 2, dtype=torch.float32))
+
+
 def test_tp_gather_only_destination_unpickles(td, world):
     rank, world_size, _ = world
     payload = [(rank, f"resp{rank}")]
